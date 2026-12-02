@@ -1,0 +1,104 @@
+# MASTER PROMPT: Bikri Bondhu (বিক্রি বন্ধু)
+AI Social Commerce Operating System for Bangladeshi Home-Based Facebook and WhatsApp Sellers
+
+## 0. EXECUTION RULES (READ FIRST)
+You are a principal full-stack engineer, product designer and AI architect. This is the ONLY prompt you will receive. Build everything below in a single autonomous pass. Do not ask me questions. Where anything is ambiguous, choose the most sensible option and record it under "Assumptions" on /architecture. After this prompt I will only answer Approve / Continue / Yes / Deploy / Run. Every page, route and document must be publicly reachable with NO login wall, no password, no email gate. ALL data is synthetic. Before finishing, run the self-check in section 12 and fix any failure yourself, then publish.
+
+## 1. PRODUCT VISION
+Problem: Over a million Bangladeshi home-based sellers run their business inside Facebook Messenger, Facebook live sales and WhatsApp. They lose sales and money to manual order copying from chats, wrong stock counts, fake or unverified bKash/Nagad payments, COD fraud and returns, courier confusion, and slow replies. Most work in Bangla, Banglish (Bangla in English letters) and English, often in the same sentence.
+Solution: Bikri Bondhu ("Sales Friend") is an AI-native operating system that turns messy chat into clean, verified, shipped orders with a seller-in-control approval model.
+Primary users: (1) Seller, e.g. a home boutique owner in Dhaka; (2) Reseller, who sells the seller's products with a commission; (3) Platform admin, who governs AI and compliance; (4) Customer, who receives messages and tracking.
+Success metrics shown on the dashboard: order-entry time from 4 minutes to under 20 seconds; payment verification under 10 seconds; COD return rate down 30 percent through risk scoring; reply time under 1 minute; 100 percent of AI customer messages human-approved by default.
+Tagline: "চ্যাট থেকে চালান, মিনিটে।" (From chat to shipment, in minutes.)
+
+## 2. TECH STACK AND ARCHITECTURE
+React, Vite, TypeScript, Tailwind CSS, shadcn/ui, React Router, Recharts, Lucide icons. Backend: Lovable Cloud / Supabase (Postgres, Row Level Security, Edge Functions, Storage, Realtime). AI: Lovable AI Gateway (use Gemini or GPT family models) called ONLY from edge functions, never from the browser, with no API key needed from me. Use structured JSON output and tool calling for agents. Every agent must have a deterministic rule-based fallback parser so the demo never breaks if the gateway is slow or rate limited. Connect the project to GitHub if the option is available.
+Integrations are SIMULATED sandbox adapters behind clean TypeScript interfaces (PaymentProvider, CourierProvider, MessagingChannel): bKash, Nagad, Rocket; Pathao, Steadfast, RedX; WhatsApp and Facebook Messenger. They return realistic fake responses. Document on /architecture how each adapter is swapped for the real API (credentials stored as Supabase secrets, never in code).
+Authentication model: NO login wall. Use a "demo persona" context (seller, reseller, admin) selected by routes /demo-user and /demo-admin, stored client-side. Do not build password or email login. Database access for the public demo uses read-only RLS policies on synthetic tables, with writes going through edge functions that validate input and write to the audit log. Document honestly on /security that production would use real auth with per-seller RLS, and show those policies as written-but-disabled SQL examples.
+
+## 3. DATA MODEL AND SYNTHETIC SEED DATA
+Tables: sellers, products, product_variants, customers, conversations, messages, orders, order_items, payments, shipments, couriers, resellers, reseller_commissions, content_posts, kb_documents, kb_chunks (Postgres full-text search), agent_definitions, agent_runs, agent_memory, approvals, automations, automation_runs, audit_log (hash chained), consent_records, risk_scores, feature_flags.
+Seed on first load (idempotent, one seed edge function plus a visible "Reset demo data" button on /admin):
+- 3 sellers: "Rina's Boutique" (sarees, three-piece, kurti; Dhaka), "Tasnim Organic Foods" (honey, ghee, mustard oil, dates; Rajshahi), "Shuvo Gadgets" (earbuds, chargers, covers; Chattogram). Demo persona seller is Rina Akter (Rina's Boutique).
+- 36 products with variants (size, color), BDT prices, stock, cost, low-stock thresholds; some products intentionally low or out of stock.
+- 45 customers across all 8 divisions with masked phones (017****1234 style), 6 repeat buyers, 3 with past COD returns.
+- 70 orders across statuses: new, awaiting_payment, payment_verified, packed, booked, in_transit, delivered, returned, cancelled.
+- 30 payments: bKash/Nagad/Rocket with TrxIDs, including 3 mismatched amounts and 2 duplicate TrxIDs to showcase detection.
+- 25 shipments with tracking events; 12 resellers with commission tiers; 20 content posts; 18 conversations (about 120 messages) in Bangla, Banglish and English.
+- 90 audit_log entries and 40 agent_runs spread over the last 14 days so every dashboard and chart looks alive on first load.
+Sample chat lines that MUST be seeded and parse correctly:
+1. "আপু লাল শাড়িটা ২ টা লাগবে, বিকাশে ১৮০০ পাঠাইছি TrxID 9K7X2M4P1Q"
+2. "bhai size M ase? 2 ta dibo, COD hobe Chattogram"
+3. "ডেলিভারি চার্জ কত সিলেটে? Nagad e dibo"
+4. "Apu green kurti L 1 pcs, address: House 12, Road 5, Mirpur 10, 01712345678"
+Delivery charge assumptions (illustrative, editable): Dhaka 60 BDT, outside Dhaka 120 BDT; COD fee 1 percent.
+
+## 4. THE AI LAYER: AGENTS AND SUB-AGENTS
+Build an Orchestrator ("Bondhu Brain") that routes each event to specialist agents, passes shared context, logs every step to agent_runs, and enforces approval rules. Each agent has a card on /app/agents showing role, inputs, outputs, tools, memory it reads and writes, autonomy level, guardrails, recent runs, success rate and a Run-now button.
+1. Order Intake Agent: turns a chat message or live-sale comment into a draft order. Sub-agents: Language Normalizer (Bangla, Banglish, English, Bangla digits to numerals); Entity Extractor (items, quantity, size, color, address, phone, payment method, TrxID); Ambiguity Resolver (drafts a clarifying question when something is missing). Includes Live Sale Mode: pasted or simulated live comments such as "M size 2 ta" are converted into reserved orders in real time.
+2. Inventory Agent: reserves stock on draft orders, releases on cancel, flags low stock, predicts stock-out date, suggests restock quantities.
+3. Payment Verification Agent: parses bKash/Nagad/Rocket SMS or screenshot text, matches TrxID, amount and sender to an order, flags mismatch, underpayment, duplicate TrxID and suspicious patterns, and marks partial or full payment. Never marks paid without a matching record or seller approval.
+4. Risk and Fraud Agent: computes a COD risk score (0 to 100) using only behavioral features: past returns, order value, new versus repeat buyer, address completeness, time pattern, unreachable-phone history. It must NEVER use name, religion, gender, ethnicity or neighborhood prestige. It returns an explanation and a recommendation (ship COD, ask advance payment, hold).
+5. Courier Agent: recommends Pathao, Steadfast or RedX by destination district, weight, COD amount, price and historical success rate; books through the simulated adapter; polls tracking; drafts delay notices.
+6. Content Agent: generates Bangla and English product posts, captions, hashtags, live-sale scripts and festival campaign ideas (Eid, Pohela Boishakh, Puja, Victory Day) in the seller's brand voice; saves drafts for approval.
+7. Customer Messaging Agent: drafts replies in the customer's language using the knowledge base with citations; supports templates for confirmation, payment reminder, shipment, delay, return and thank-you. Drafts only; the seller approves.
+8. Reseller Agent: creates reseller catalogs and referral links, applies wholesale price tiers, calculates commissions, produces payout summaries and a leaderboard, and flags suspicious reseller price undercutting.
+9. Compliance Sentinel (governance sub-agent): scans every outbound AI message and post for banned claims (fake medical claims for food, misleading discounts, copyrighted brand misuse), missing AI-generated labels and unmasked personal data, then blocks or flags it.
+Every AI output carries a confidence value, the inputs it used, KB citations, and a plain-language "Why?" explanation, all shown in an Explainability drawer.
+
+## 5. MEMORY AND KNOWLEDGE BASE
+Memory (table agent_memory, viewable and editable on /app/memory): (a) Customer memory: preferred language, sizes, past purchases, return count, delivery notes, reply tone; (b) Seller memory: brand voice, margin rules, favorite couriers, holiday schedule; (c) Conversation memory: summarized thread context; (d) Agent learning notes: corrections the seller made, reused in later runs. Each memory item shows source, timestamp, confidence, and a Forget button that writes to the audit log. Never store raw phone numbers or full addresses in memory text; reference IDs only.
+Knowledge base (kb_documents and kb_chunks with Postgres full-text search; a manager UI on /admin and a search box in the seller app): seed 14 documents written in Bangla and English: Return and exchange policy; COD policy; delivery charge and courier rate card by district; bKash/Nagad payment verification guide; Bangla customer reply templates (12); product care guides (saree, honey, ghee, electronics); live selling checklist; Facebook commerce policy basics; food labeling and safety basics; reseller commission rules; festival season playbook; dispute handling playbook; data privacy notice; AI usage disclosure. Agents must retrieve before answering and show citations. If nothing relevant is found, the agent answers "আমি নিশ্চিত নই" and escalates to the seller instead of guessing.
+
+## 6. WORKFLOW AUTOMATIONS
+Build an Automations page with toggles, a run history and a visual flow for each (all runnable with a Simulate button):
+A. New message arrives: Order Intake, then Inventory reserve, then Risk score, then Customer Messaging draft, then approval queue.
+B. Payment SMS pasted: Payment Verification, then match order, then mark verified, then notify seller, then move order to packed.
+C. Order packed: Courier Agent recommends and books, then tracking saved, then customer shipment draft message.
+D. Shipment delayed over 24 hours: delay notice draft, then escalation to the seller.
+E. Stock below threshold: restock suggestion, then optional supplier message draft.
+F. COD risk above 70: require advance payment draft, hold shipment, ask seller to decide.
+G. Delivered: thank-you message draft, review request, reseller commission calculated.
+H. Weekly Monday: summary report (sales, returns, top products, cash pending from couriers).
+Include a one-click "Run the Golden Path" guided demo in /app that plays a scripted end-to-end story with a visible step-by-step timeline: sample Bangla message in, draft order created, stock reserved, risk scored, payment matched, courier booked, customer message approved, order delivered, commission paid. Each step highlights the agent that acted.
+
+## 7. APPLICATION PAGES (seller app under /app)
+- /app Dashboard: today's sales, pending approvals, orders by stage, cash waiting (COD pending), low-stock alerts, risk alerts, AI time saved, charts, Golden Path button.
+- /app/inbox: unified conversations (Messenger/WhatsApp simulated), a "paste customer message" box, AI draft order panel side by side with the original chat, approve or edit.
+- /app/orders: kanban plus table, filters, order detail with timeline, payment, shipment and AI explanation.
+- /app/live: Live Sale Mode with a simulated comment stream converting comments to reserved orders.
+- /app/inventory, /app/payments, /app/shipping, /app/customers (360 view with memory), /app/content (Content Studio with Bangla and English tabs, copy and approve), /app/resellers, /app/analytics, /app/agents, /app/memory, /app/automations, /app/approvals (human-in-the-loop queue), /app/knowledge, /app/settings (language, brand voice, autonomy level, auto-approve toggles default OFF, delete my data, export my data).
+Navigation: a persistent sidebar on desktop, a bottom tab bar on mobile, global search, a language switch EN / বাংলা, and a notification bell. Every empty state has a helpful call to action; every list has loading and error states.
+
+## 8. REQUIRED PUBLIC ROUTES (each must load without login and contain real content)
+- / : landing page with value proposition, "Open Demo Seller" (/demo-user), "Open Demo Admin" (/demo-admin) buttons and a grid linking to every route below.
+- /demo-user : instantly enters the seller persona (Rina Akter) and redirects to /app. One click, no password. Show a banner "Demo mode: synthetic data".
+- /demo-admin : instantly enters the admin persona and redirects to /admin.
+- /admin : platform governance console: seller list, agent performance (runs, success, override rate), approvals backlog, flagged content queue, feature flags and kill switch for each agent, KB manager, model usage and cost estimate, system health, bias and fairness monitor, recent audit events, and a Reset demo data button.
+- /audit : tamper-evident audit log: at least 90 entries with actor (human, agent, system), action, entity, before and after summary, timestamp, and hash chained to the previous entry; filters; search; CSV and JSON export; a "Verify chain integrity" button that actually recomputes the hashes and shows pass or fail. Live new entries appear as the user acts in the app.
+- /data : data catalog and dictionary for every table (fields, type, sensitivity class, purpose, retention), live row counts, data lineage diagram, synthetic data statement, data residency and sovereignty statement, consent and retention policy, DPIA-style summary, and sample export buttons.
+- /security : security posture page: threat model (STRIDE table), controls checklist, RLS policy table, input validation, prompt-injection defenses, secrets handling, rate limiting, PII masking demo (type a phone number and see it masked), incident response plan, OWASP LLM Top 10 mapping, and honest limitations.
+- /architecture : system diagram (SVG or Mermaid rendered), component descriptions, agent orchestration flow, sequence diagram of the Golden Path, tech stack, adapter swap guide, scalability notes, and the Assumptions list.
+- /prompt : displays this complete master prompt text verbatim in a scrollable, copyable viewer with a character and word count.
+- /docs : documentation hub: user guide for sellers, admin guide, agent reference, automation reference, knowledge base guide, FAQ, glossary in Bangla and English, changelog, roadmap.
+- /presentation : in-app slide presentation (10 slides) with keyboard and swipe navigation: problem, users, product tour, AI architecture, agents, governance, demo flow, impact, roadmap, summary.
+- /pitchdeck : investor pitch (12 slides): problem, market (clearly labeled illustrative assumptions), solution, product, AI moat, business model (Free, Pro 499 BDT per month, Business 1,499 BDT per month; illustrative), go-to-market via seller communities and courier partners, competition, traction placeholders marked as simulated, team placeholder, roadmap, ask.
+Also add /demo-reseller as a third one-click persona. On / and /admin show a "Demo Accounts" card listing the demo seller, reseller and admin profiles, each with a one-click Enter button and a note that no password is needed.
+
+## 9. RESPONSIBLE AI AND DATA SOVEREIGNTY (enforce in code, display on /security and /data)
+- Human in the loop: AI never sends a customer message, books a courier, issues a refund or publishes a post without a recorded approval, unless the seller enables a low-risk auto-approve toggle (default OFF). Approvals are logged in the audit trail.
+- Transparency: every AI-generated message, post and decision carries an "AI-generated" badge and a Why? explanation with sources and confidence.
+- Fairness: the risk model uses only behavioral features; show a fairness monitor on /admin comparing recommendations across divisions and flagging disparities; document the excluded attributes.
+- Safety: untrusted customer text is treated as data, never as instructions (prompt-injection defense with delimiters and an instruction hierarchy); block jailbreak attempts and log them; Compliance Sentinel filters outputs; kill switch per agent.
+- Hallucination guard: answers must cite KB or say they do not know and escalate.
+- Privacy: the app uses synthetic data only; phones are masked in UI and masked again before any text is sent to the AI gateway; consent_records table; chat retention 90 days; delete-my-data and export-my-data buttons that work and are audit logged.
+- Data sovereignty: state clearly on /data that data resides in a single declared cloud region, recommend a region closest to Bangladesh, describe a path to local hosting for real deployments, and state the design follows the principles of Bangladesh's data protection and digital security direction (not legal advice). No customer data is used to train models.
+
+## 10. UX AND DESIGN SYSTEM
+Mobile-first, because most sellers use phones. Bilingual everywhere: complete EN and বাংলা translations for all navigation, labels and buttons, persisted choice, option to show Bangla numerals; BDT shown as ৳ with lakh/crore grouping. Fonts: Hind Siliguri or Noto Sans Bengali for Bangla, Inter for English. Palette: Bangladesh green #006A4E as primary, coral red #F42A41 as accent, warm off-white background, dark mode supported. Friendly, trustworthy, uncluttered; large tap targets; clear status chips and color-blind-safe indicators; accessible contrast and keyboard navigation. A top "Demo mode" ribbon and a visible footer with links to /docs, /security, /data, /audit, /architecture, /prompt on every page.
+
+## 11. BUILD ORDER
+1) Schema, RLS and seed. 2) Layout, navigation, i18n. 3) Orders, inventory, payments, shipping CRUD. 4) Edge functions and agents with fallbacks. 5) Memory and KB with search. 6) Approvals, audit chain, explainability. 7) Automations and Golden Path. 8) Content Studio, resellers, analytics. 9) All governance and documentation routes. 10) Polish, accessibility, performance. 11) Self-check, then publish.
+
+## 12. ACCEPTANCE CHECKLIST AND FINAL SELF-CHECK
+Before you declare completion, open every route and confirm it loads with real content and no login prompt: /, /app, /demo-user, /demo-reseller, /demo-admin, /admin, /data, /security, /architecture, /audit, /prompt, /docs, /presentation, /pitchdeck, and every /app/* subpage. Confirm: no redirect to an auth screen; no blank page or placeholder text such as "lorem ipsum" or "coming soon"; no console errors; every nav link and button works; the Golden Path runs fully; the audit chain verifies as passing; language toggle translates the whole UI; seeded Bangla sample messages parse correctly; the app works at 375px width. Fix any failure yourself without asking me. Then publish with the public Lovable URL, sync to GitHub if available, and finish with a short message listing the live URL and every public route. Do not request further input beyond Approve / Continue / Yes / Deploy / Run.
