@@ -1,3 +1,25 @@
+# Bikri Bondhu
+
+**চ্যাট থেকে চালান — from chat to invoice.**
+
+[Open the live app](https://bikribondhuai-public.vercel.app)
+
+Bikri Bondhu is a Bangla- and English-friendly AI-assisted commerce workspace for small businesses and social-commerce sellers in Bangladesh. Its goal is to reduce the manual work and avoidable mistakes involved in managing customer chats, orders, payments, stock, and delivery.
+
+## What you can explore
+
+- Turn customer messages in a unified inbox into review-ready draft orders.
+- Follow orders through inventory, payment verification, and courier workflows.
+- Review sales, customers, and reseller activity from one dashboard.
+- Explore AI-assisted Bangla and English marketing content, a seller knowledge base, and editable customer and seller memory.
+- Use the Golden Path demo to see an example journey from incoming message to delivery.
+
+The live app is a demo using synthetic data. Its workflows illustrate the product experience and do not process real customer orders, payments, or shipments.
+
+
+
+
+
 # React + TypeScript + Vite
 
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
